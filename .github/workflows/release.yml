@@ -1,0 +1,38 @@
+name: Crear release
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - name: Montar el instalador de Windows
+        run: |
+          if ls IPTV-Player-Setup.msi.part-* >/dev/null 2>&1; then
+            cat IPTV-Player-Setup.msi.part-* > IPTV-Player-Setup.msi
+          fi
+          ls -la
+      - name: Crear la release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          A=$(jq -r .versionName version.json)
+          W=$(jq -r '.version // empty' desktop-version.json 2>/dev/null || true)
+          NOTES=$(jq -r .notes version.json)
+          TAG="v$A"
+          [ -n "$W" ] && TAG="$TAG-win$W"
+          FILES="IPTV-Player.apk"
+          [ -f IPTV-Player-Setup.msi ] && FILES="$FILES IPTV-Player-Setup.msi"
+          gh release delete "$TAG" -y --cleanup-tag || true
+          gh release create "$TAG" $FILES --latest \
+            --title "IPTV Player · Android $A${W:+ · Windows $W}" \
+            --notes "$NOTES
+
+          **Android (móvil y tablet):** descarga \`IPTV-Player.apk\` y ábrelo con Chrome.
+          **Windows:** descarga \`IPTV-Player-Setup.msi\` y ejecútalo (no hace falta instalar VLC).
+
+          Las dos apps se actualizan solas a partir de aquí."
